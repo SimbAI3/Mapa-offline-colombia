@@ -1,7 +1,7 @@
 // Dibujo del mapa: cámara, capa base, nombres, íconos y ruta.
 const $=id=>document.getElementById(id),cv=$('c'),ctx=cv.getContext('2d'),bc=$('base'),bctx=bc.getContext('2d'),buf=document.createElement('canvas');
-const NIGHT={bg:'#0d1328',sea:'#070c1c',land:'#151e40',edge:'#4fd8ff',dep:'#3d4d8c',road:['#35426e','#5566a0','#8d9fe0','#ffc35c'],casing:'#070b18',halo:'#0b1022',city:'#ffffff',town:'#cfd8ff',depT:'#93a4e6',barrio:'#a9b8f5',st:'#dfe5ff',top:'#ffd98f',site:'#9fe8cf',other:'#b8c0da',sky:['#060a1a','#1b2a63'],old:'#5a6590'};
-const DAY={bg:'#e9edf5',sea:'#b5d6ef',land:'#f3f5fa',edge:'#4a8fd0',dep:'#b9c3db',road:['#ffffff','#ffffff','#fdf0c4','#ffc24d'],casing:'#b9c3d6',halo:'#ffffff',city:'#101a38',town:'#35416a',depT:'#6d7bb0',barrio:'#5363a5',st:'#3a4566',top:'#b4560b',site:'#0d7f57',other:'#69738f',sky:['#7fb8ea','#dcebf8'],old:'#a5aec6'};
+const NIGHT={bg:'#0d1328',sea:'#070c1c',land:'#151e40',vec:'#0f1530',vecL:'#27315c',vecT:'#5a679c',edge:'#4fd8ff',dep:'#3d4d8c',road:['#35426e','#5566a0','#8d9fe0','#ffc35c'],casing:'#070b18',halo:'#0b1022',city:'#ffffff',town:'#cfd8ff',depT:'#93a4e6',barrio:'#a9b8f5',st:'#dfe5ff',top:'#ffd98f',site:'#9fe8cf',other:'#b8c0da',sky:['#060a1a','#1b2a63'],old:'#5a6590'};
+const DAY={bg:'#e9edf5',sea:'#b5d6ef',land:'#f7f9fd',vec:'#d9dfea',vecL:'#b4bed3',vecT:'#8793b3',edge:'#4a8fd0',dep:'#b9c3db',road:['#ffffff','#ffffff','#fdf0c4','#ffc24d'],casing:'#b9c3d6',halo:'#ffffff',city:'#101a38',town:'#35416a',depT:'#6d7bb0',barrio:'#5363a5',st:'#3a4566',top:'#b4560b',site:'#0d7f57',other:'#69738f',sky:['#7fb8ea','#dcebf8'],old:'#a5aec6'};
 let T=NIGHT;
 let ways=[],grid=new Map(),wide=[],places=[],siteGrid=new Map(),land=null;
 let view={y:6.2442,x:-75.5812,z:14};
@@ -24,6 +24,16 @@ function px(lat,lon,mm){
 function geo(sx,sy){
   const S=scale(),b=cam.b*R,t=cam.t*R,u=sx-cam.ax,v=sy-cam.ay,ry=v*PERS/(Math.cos(t)*PERS+v*Math.sin(t)),k=PERS/(PERS-ry*Math.sin(t)),rx=u/k;
   return[unmerc(merc(view.y)-(rx*Math.sin(b)+ry*Math.cos(b))/S),view.x+(rx*Math.cos(b)-ry*Math.sin(b))/S];
+}
+
+// ---------- límites: Colombia y hasta la mitad de los vecinos ----------
+const EDGE={s:-9,n:16.5,w:-84.5,e:-62.5};
+const minZoom=()=>Math.max(5,Math.log2(Math.max(innerWidth/46,innerHeight/52)*360/256));
+function clampView(){
+  view.z=Math.min(18.5,Math.max(minZoom(),view.z));
+  const S=scale(),hw=innerWidth/2/S,hh=innerHeight/2/S,a=merc(EDGE.s),b=merc(EDGE.n),m=merc(view.y);
+  view.x=hw*2>=EDGE.e-EDGE.w?(EDGE.e+EDGE.w)/2:Math.max(EDGE.w+hw,Math.min(EDGE.e-hw,view.x));
+  view.y=unmerc(hh*2>=b-a?(a+b)/2:Math.max(a+hh,Math.min(b-hh,m)));
 }
 
 // ---------- índices ----------
@@ -51,7 +61,7 @@ const dec=f=>{const n=f.length/2,p=new Int32Array(f.length),m=new Int32Array(n);
   return{p,m,box:[a,b,c,d]}};
 async function loadLand(){
   try{const j=await(await fetch('vista.json')).json();
-    land={dep:j.dep.map(d=>({n:d[0],y:d[1],x:d[2],size:d[3],rings:d[4].map(dec)})),via:j.via.map(v=>({c:v[0],...dec(v.slice(1))})),cid:j.cid};invalidate();
+    land={pai:(j.pai||[]).map(p=>({n:p[0],y:p[1],x:p[2],rings:p[3].map(dec)})),dep:j.dep.map(d=>({n:d[0],y:d[1],x:d[2],size:d[3],rings:d[4].map(dec)})),via:j.via.map(v=>({c:v[0],...dec(v.slice(1))})),cid:j.cid};invalidate();
   }catch{}
 }
 
@@ -94,7 +104,11 @@ function renderBase(){
   const z=v.z,max=z<8?1:z<10?2:z<11.5?3:z<13.5?4:z<14.5?8:z<15.5?10:12;
   const far=z<10.5&&land,ring=q=>{for(let j=0;j<q.m.length;j++){const x=q.p[2*j+1]*f+ox,y=oy-q.m[j]*f;j?g.lineTo(x,y):g.moveTo(x,y)}g.closePath()};
   if(far){
-    g.fillStyle=T.sea;g.fillRect(0,0,W,H);g.beginPath();for(const D of land.dep)D.rings.forEach(ring);
+    g.fillStyle=T.sea;g.fillRect(0,0,W,H);
+    // países vecinos: solo silueta, para ubicarse
+    g.beginPath();for(const D of land.pai)for(const q of D.rings)if(q.box[2]>=box[0]&&q.box[0]<=box[2]&&q.box[3]>=box[1]&&q.box[1]<=box[3])ring(q);
+    g.fillStyle=T.vec;g.fill();g.strokeStyle=T.vecL;g.lineWidth=1.2;g.stroke();
+    g.beginPath();for(const D of land.dep)D.rings.forEach(ring);
     g.strokeStyle=T.edge+'55';g.lineWidth=7;g.stroke();g.strokeStyle=T.edge;g.lineWidth=2.5;g.stroke();g.fillStyle=T.land;g.fill();g.strokeStyle=T.dep;g.lineWidth=1;g.stroke();
   }
   let list=far?land.via.filter(q=>q.c<=(z<7?0:z<8.5?1:2)):wide;
@@ -140,6 +154,7 @@ function labels(g,z,W,H,X,Y,box,list){
   const put=writer(g,W,H,[]),inside=(y,x)=>y>box[0]&&y<box[2]&&x>box[1]&&x<box[3];
   if(land){
     if(z>=5.8&&z<13.5)for(const c of land.cid)if(c[3]===0&&(z>=6.6||c[4]>=700000)&&inside(c[1],c[2]))put(c[0].replace(' de Indias',''),X(c[2]),Y(c[1]),z<8?12:15,T.city,{w:700,dot:'#ff9f2e',r:4});
+    if(z<9.5)for(const p of land.pai)if(p.n&&inside(p.y*1e5,p.x*1e5))put(p.n.toUpperCase(),X(p.x*1e5),Y(p.y*1e5),z<6.5?11:14,T.vecT,{w:800});
     if(z<9)for(const d of land.dep)if(d.size*scaleOf(z)/100>34&&inside(d.y,d.x))put(d.n.replace(', Distrito Capital','').toUpperCase(),X(d.x),Y(d.y),z<6.5?9:z<7.5?11:13,T.depT,{w:700});
     if(z>=7.6&&z<14)for(const c of land.cid)if(c[3]===1&&inside(c[1],c[2]))put(c[0],X(c[2]),Y(c[1]),z<9?11:14,T.city,{w:700,dot:'#ff9f2e',r:3});
     if(z>=8.8&&z<14.5)for(const c of land.cid)if(c[3]===2&&inside(c[1],c[2]))put(c[0],X(c[2]),Y(c[1]),z<10.5?11:13,T.town,{dot:'#8d9fe0',r:2.5});
@@ -223,7 +238,7 @@ function pin(p,color,t){
 let pending=false;
 function draw(){if(!pending){pending=true;requestAnimationFrame(paint)}}
 function paint(){
-  pending=false;refresh();
+  pending=false;if(isFlat())clampView();refresh();
   const d=Math.min(devicePixelRatio||1,2),W=innerWidth,H=innerHeight;
   if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
   ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H);ctx.lineCap=ctx.lineJoin='round';

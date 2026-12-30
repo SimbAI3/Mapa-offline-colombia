@@ -74,3 +74,4 @@ body.dia .fab.main:not(.f1):not(.f2){color:var(--ac)}
 #osm{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 2px);font-size:9px;opacity:.55;z-index:2}
 #res::-webkit-scrollbar,#set::-webkit-scrollbar{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.aviso .more{margin-top:10px}.aviso .more button{flex:1!important;font-size:13px;padding:0 6px}.aviso .more button:last-child{background:var(--btn);color:inherit}

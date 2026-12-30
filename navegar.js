@@ -1,5 +1,5 @@
 // GPS, brújula, ruta, voz y modo de navegación.
-const CFG=Object.assign({icono:'flecha',color:'#2b9dff',voz:true,estilo:'clasica',vozNombre:'',km:true,limite:0,tema:'auto',brujula:true,tres:true},JSON.parse(localStorage.getItem('ajustes')||'{}'));
+const CFG=Object.assign({icono:'flecha',color:'#2b9dff',voz:true,estilo:'clasica',vozNombre:'',km:true,limite:0,tema:'auto',brujula:true,tres:true,auto:false},JSON.parse(localStorage.getItem('ajustes')||'{}'));
 const saveCfg=()=>{try{localStorage.setItem('ajustes',JSON.stringify(CFG))}catch{}};
 let graph=null,mode='car',me=null,acc=0,A=null,B=null,trip=null,shownPos=null;
 let speed=0,course=0,compass=null,last=null,ref=null,off=0,follow=0,watch=null; // follow: 0 libre, 1 centrado, 2 cámara 3D
@@ -82,7 +82,7 @@ function compute(re){
     r.names=r.way.map(i=>i<0?'':ways[i].n);r.names[0]=r.names[1];r.far=t.d;delete r.way;
     setTrip(r);
     if(re){nav.said={};nav.d0=trip.meters;nav.t0=Date.now();locate();saveTrip();guide()}
-    else{showCard();if(!nav.on)fit()}
+    else{showCard();if(!nav.on)fit();checkRoute()}
     draw();
   },40);
 }

@@ -45,27 +45,29 @@ async function download(keys,id,title){
     }
     n.querySelector('span').textContent='Verificando que todo esté completo…';
     downloading=false;await load();
-    if(keys.every(k=>have.has(k)))success(id,id==='main'?'Mapa completo y verificado':'Zona completa y verificada');
+    if(id==='ruta'&&B&&!nav.on)compute();
+    if(keys.every(k=>have.has(k)))success(id,id==='ruta'?'Calles de la ruta guardadas':id==='main'?'Mapa completo y verificado':'Zona completa y verificada');
     else throw Error('faltaron datos');
   }catch(e){
     downloading=false;
     const full=/quota/i.test(e.name+e.message);
-    notice(id,{title:full?'No hay espacio en el celular':'Se cortó la descarga',text:full?'Libera espacio o borra zonas en Ajustes.':'Lo que ya bajó quedó guardado.',btn:'Seguir',go:()=>id==='main'?getMain():getZone()});
+    notice(id,{title:full?'No hay espacio en el celular':'Se cortó la descarga',text:full?'Libera espacio o borra zonas en Ajustes.':'Lo que ya bajó quedó guardado.',btn:'Seguir',go:()=>id==='main'?getMain():id==='ruta'?download(keys.filter(k=>!have.has(k)),id,title):getZone()});
   }
 }
 
 // ---------- avisos de arriba ----------
-function notice(id,{title,text,btn,go,close,bar}){
+function notice(id,{title,text,btn,go,close,bar,more}){
   let n=document.getElementById('av-'+id);const fresh=!n;
   n??=el('div',{id:'av-'+id,className:'p aviso'});if(!fresh)n.style.animation='none';n.classList.remove('ok');n.textContent='';
   const row=el('div',{className:'row'},el('div',{className:'grow'},el('b',{textContent:title}),el('span',{textContent:text||''})));
   if(btn)row.append(el('button',{textContent:btn,onclick:go}));
   if(close)row.append(el('button',{className:'ic',textContent:'✕',ariaLabel:'Cerrar aviso',onclick:()=>{remove(id);close()}}));
-  n.append(row);if(bar!=null){const i=el('i');i.style.width=bar+'%';n.append(i)}
+  n.append(row);if(more){const r=el('div',{className:'row more'});for(const[t,f]of more)r.append(el('button',{textContent:t,onclick:f}));n.append(r)}
+  if(bar!=null){const i=el('i');i.style.width=bar+'%';n.append(i)}
   if(fresh)$('avisos').append(n);return n;
 }
 function remove(id){const n=document.getElementById('av-'+id);if(!n||n.classList.contains('out'))return;n.removeAttribute('id');n.style.animation='';n.classList.add('out');setTimeout(()=>n.remove(),400)}
-function success(id,t){const n=notice(id,{title:'✓ '+t,text:'Ya funciona sin internet.'});n.classList.add('ok');setTimeout(()=>{remove(id);checkZone()},2600)}
+function success(id,t){const n=notice(id,{title:'✓ '+t,text:'Ya funciona sin internet.'});n.classList.add('ok');setTimeout(()=>{remove(id);checkRoute();checkZone()},2600)}
 const missing=()=>MAIN.filter(k=>!have.has(k)),size=l=>{const k=l.reduce((s,k)=>s+PARTES[k][2],0);return k<1000?k+' KB':(k/1024).toFixed(1).replace('.',',')+' MB'};
 const getMain=()=>download(missing(),'main','Descargando el mapa');
 function checkMain(){
@@ -82,14 +84,44 @@ function zoneKeys(){
 }
 const getZone=()=>download(zone.filter(k=>!have.has(k)),'zone','Bajando las calles de esta zona');
 function checkZone(){
-  if(downloading||!loaded||nav.on)return;
+  if(downloading||!loaded||nav.on||document.getElementById('av-ruta'))return;
   const ok=document.querySelector('#av-zone.ok');if(ok)return;
   const z=missing().length?[]:zoneKeys();
   if(!z.length){remove('zone');return}
   if(document.getElementById('av-zone')&&z.join()===zone.join())return;
-  zone=z;notice('zone',{title:'Faltan las calles de esta zona',text:`${size(z)}. Bájalas con wifi para verlas y trazar rutas aquí.`,btn:'Bajar',go:getZone,close:()=>z.forEach(k=>hush.add(k))});
+  zone=z;if(CFG.auto&&navigator.onLine){getZone();return}
+  notice('zone',{title:'Faltan las calles de esta zona',text:`${size(z)}. Bájalas con wifi para verlas y trazar rutas aquí.`,btn:'Bajar',go:getZone,close:()=>z.forEach(k=>hush.add(k))});
 }
 onBase=checkZone;
+
+// ---------- calles a lo largo de una ruta ----------
+function tilesOf(path){ // cuadros por los que pasa la ruta y que aún no están guardados
+  const o=new Set();
+  for(let i=1;i<path.length;i++){const[a,b]=path[i-1],[c,d]=path[i],n=Math.ceil(Math.max(Math.abs(c-a),Math.abs(d-b))/4000)||1;
+    for(let j=0;j<=n;j++){const k=Math.floor((a+(c-a)*j/n)/25000)+'_'+Math.floor((b+(d-b)*j/n)/25000);if(PARTES[k]&&!have.has(k))o.add(k)}}
+  return[...o];
+}
+function otherRoutes(){ // hasta dos rutas alternas razonables
+  const y0=trip.path[0],y1=trip.path[trip.path.length-1],s=nearest(graph,y0[0],y0[1],mode).node,t=nearest(graph,y1[0],y1[1],mode).node,used=new Uint8Array(graph.n),at=new Map(),out=[];
+  for(let i=0;i<graph.n;i++)at.set(graph.lat[i]*36000001+graph.lon[i],i);
+  const mark=p=>p.forEach(q=>{const i=at.get(q[0]*36000001+q[1]);if(i!==undefined)used[i]=1});mark(trip.path);
+  for(let i=0;i<2;i++){const r=route(graph,s,t,mode,used);if(!r)break;if(r.meters<trip.meters*1.6)out.push(r.path);mark(r.path)}
+  return out;
+}
+const hushR=new Set();
+function checkRoute(){
+  if(downloading||!trip||nav.on||!B||document.querySelector('#av-ruta.ok'))return;
+  const id=B.r[0]+B.r[2],z=tilesOf(trip.path);
+  if(!z.length||hushR.has(id)){remove('ruta');return}
+  remove('zone');
+  const get=l=>download(l,'ruta','Bajando las calles de la ruta');
+  notice('ruta',{title:'Faltan calles de esta ruta',text:'Bájalas con wifi para tener salidas y desvíos sin internet.',close:()=>hushR.add(id),more:[
+    [`Solo la ruta · ${size(z)}`,()=>get(z)],
+    ['Con rutas alternas',e=>{const b=e.target;b.textContent='Buscando alternas…';b.disabled=true;setTimeout(()=>{
+      const l=[...new Set([z,...otherRoutes().map(tilesOf)].flat())];
+      if(l.length===z.length){b.textContent='No hay alternas nuevas';return}
+      b.disabled=false;b.textContent=`Bajar con alternas · ${size(l)}`;b.onclick=()=>get(l)},60)}]]});
+}
 
 // ---------- buscador ----------
 function norm(t){return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()}
@@ -136,6 +168,7 @@ function choose(r){
 // ---------- destino ----------
 let picking=false;
 function setDest(p,name,z,r){
+  if(!downloading)remove('ruta');
   B={p,n:name,r:r||[name,'Punto en el mapa',Math.round(p[0]*1e5),Math.round(p[1]*1e5),'']};trip=null;follow=0;view={y:p[0],x:p[1],z:Math.max(z||0,Math.min(view.z,17))};
   if(!me&&!A)startGPS();showCard();compute();ui();draw();
 }
@@ -152,10 +185,10 @@ function showCard(err){
 function fit(){ // muestra la ruta completa entre los paneles
   let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const[y,x]of trip.path){a=Math.min(a,y);c=Math.max(c,y);b=Math.min(b,x);d=Math.max(d,x)}
   const top=140,bot=nav.on?150:290,m0=merc(a/1e5),m1=merc(c/1e5),z=Math.log2(Math.min((innerWidth-90)/((d-b)/1e5||1e-4),(innerHeight-top-bot-60)/((m1-m0)||1e-4))*360/256);
-  view.z=Math.max(4.8,Math.min(16.5,z));view.x=(b+d)/2e5;view.y=unmerc((m0+m1)/2-(bot-top)/2/scale());draw();
+  view.z=Math.max(minZoom(),Math.min(16.5,z));view.x=(b+d)/2e5;view.y=unmerc((m0+m1)/2-(bot-top)/2/scale());draw();
 }
 $('mode').onclick=e=>{const m=e.target.dataset.m;if(m&&m!==mode){mode=m;compute()}};
-$('close').onclick=()=>{B=A=trip=null;nav.lock=false;showCard();draw()};
+$('close').onclick=()=>{if(!downloading)remove('ruta');B=A=trip=null;nav.lock=false;showCard();draw()};
 $('fav').onclick=()=>{const f=store('favoritos'),i=f.findIndex(x=>x[0]===B.r[0]&&x[2]===B.r[2]);if(i>=0){f.splice(i,1);toast('Quitado de tus sitios')}else{const n=prompt('¿Con qué nombre lo guardo? Por ejemplo: Casa',B.n);if(!n)return;B.n=B.r[0]=n.slice(0,40);f.push(B.r);toast('Guardado. Aparece al tocar el buscador')}keep('favoritos',f);showCard()};
 $('lock').onclick=()=>{nav.lock=!nav.lock;toast(nav.lock?'Ruta fija: no cambia aunque te desvíes':'La ruta se recalcula si te desvías');showCard()};
 $('origin').onclick=()=>{if(A){A=null;compute();showCard();return}picking=true;$('card').hidden=true;ui();toast('Toca el mapa donde empieza la ruta')};
@@ -169,7 +202,7 @@ $('stop').onclick=stopNav;
 $('rec').onclick=()=>{nav.free=false;follow=2;ui();loop()};
 $('all').onclick=()=>{nav.free=true;follow=0;cam.t=cam.b=0;cam.ay=innerHeight/2;fit();ui()};
 $('mute').onclick=()=>{CFG.voz=!CFG.voz;saveCfg();if(!CFG.voz)window.speechSynthesis?.cancel();else say('Voz activada');ui()};
-$('co').onclick=()=>{follow=0;view={y:4.6,x:-73.2,z:5.3};ui();loop();draw()};
+$('co').onclick=()=>{follow=0;view={y:4.2,x:-73,z:Math.max(minZoom(),Math.log2(Math.min(innerWidth/13.4,(innerHeight-160)/18)*360/256))};ui();loop();draw()};
 $('gps').onclick=()=>{
   startCompass();startGPS();
   follow=follow===1&&me?2:follow===2?0:1;
@@ -210,7 +243,7 @@ cv.onpointerup=e=>{
   draw();
 };
 cv.onpointercancel=e=>{clearTimeout(hold);pts.delete(e.pointerId)};
-const zoom=d=>view.z=Math.min(18.5,Math.max(4.8,view.z+d));
+const zoom=d=>view.z=Math.min(18.5,Math.max(minZoom(),view.z+d));
 cv.onwheel=e=>{zoom(-e.deltaY/400);draw()};
 onresize=()=>{cam.ax=innerWidth/2;if(isFlat())cam.ay=innerHeight/2;ui();draw()};
 
@@ -236,7 +269,7 @@ function openSet(){
     pick('vozNombre','Voz',[['','Automática'],...voices.map(v=>[v.name,`${v.name} (${v.lang})`])]),test,
     el('h3',{textContent:'NAVEGACIÓN'}),check('tres','Cámara 3D','Vista inclinada como en Waze',loop),check('brujula','Brújula','Muestra hacia dónde miras con el celular',()=>{if(CFG.brujula)startCompass();else compass=null;draw()}),
     check('km','Avisos de avance','Uno por kilómetro: recorrido, faltante y hora'),pick('limite','Alerta de velocidad',[[0,'Apagada'],...[30,40,50,60,80,100,120].map(v=>[v,v+' km/h'])]),
-    el('h3',{textContent:'MAPA'}),pick('tema','Colores',[['auto','Automático'],['noche','Noche'],['dia','Día']],theme),verify,wipe,info);
+    el('h3',{textContent:'MAPA'}),pick('tema','Colores',[['auto','Automático'],['noche','Noche'],['dia','Día']],theme),check('auto','Bajar calles solas','Al mirar una zona nueva. Puede gastar datos móviles',()=>CFG.auto&&checkZone()),verify,wipe,info);
   navigator.storage?.estimate?.().then(e=>info.textContent=`La app usa cerca de ${Math.round(e.usage/1048576)} MB en este celular.`).catch(()=>info.textContent='');
   $('shade').hidden=s.hidden=false;s.scrollTop=0;
   clearInterval(spin);const t0=Date.now(),turn=()=>{for(const b of icons.children){const c=b.firstChild,g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,192,180);g.setTransform(3,0,0,3,96,100);drawIcon(g,b.dataset.k,CFG.color,-28+(Date.now()-t0)/40%360,.7)}};turn();spin=setInterval(turn,60);

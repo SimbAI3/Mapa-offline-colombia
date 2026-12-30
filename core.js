@@ -36,7 +36,8 @@ function nearest(g,y,x,mode){
   return {node:best,d:bd};
 }
 
-function route(g,s,t,mode){
+// avoid: nodos ya usados por otra ruta; se encarecen para encontrar una alterna
+function route(g,s,t,mode,avoid){
   const cost=new Float64Array(g.n).fill(Infinity),from=new Int32Array(g.n).fill(-1),via=new Int32Array(g.n).fill(-1),done=new Uint8Array(g.n);
   const vmax=Math.max(...SPEED[mode])/3.6,heap=[];
   const h=i=>dist(g.lat[i],g.lon[i],g.lat[t],g.lon[t])/vmax;
@@ -47,7 +48,7 @@ function route(g,s,t,mode){
     const u=pop();if(u===t)break;if(done[u])continue;done[u]=1;
     for(let e=g.head[u];e>=0;e=g.next[e]){
       const f=g.info[e];if(!usable(f,mode))continue;
-      const v=g.to[e],c=cost[u]+dist(g.lat[u],g.lon[u],g.lat[v],g.lon[v])/(SPEED[mode][f&15]/3.6);
+      const v=g.to[e],c=cost[u]+dist(g.lat[u],g.lon[u],g.lat[v],g.lon[v])/(SPEED[mode][f&15]/3.6)*(avoid&&avoid[u]&&avoid[v]?1.7:1);
       if(c<cost[v]){cost[v]=c;from[v]=u;via[v]=e;push(c+h(v),v)}
     }
   }
