@@ -75,3 +75,9 @@ body.dia .fab.main:not(.f1):not(.f2){color:var(--ac)}
 #res::-webkit-scrollbar,#set::-webkit-scrollbar{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 .aviso .more{margin-top:10px}.aviso .more button{flex:1!important;font-size:13px;padding:0 6px}.aviso .more button:last-child{background:var(--btn);color:inherit}
+#dark{position:fixed;inset:0;z-index:8;background:#000;color:#c9d2ea;display:grid;place-items:center;touch-action:none}
+#dkbox{width:86%;display:grid;gap:34px;transition:transform 3s}
+#dkturn{display:flex;gap:16px;align-items:center;font-size:30px;font-weight:800;color:#7fb8ff}#dkturn svg{width:62px;height:62px}#dkturn b{display:block;font-size:34px;line-height:1.1}#dkturn span{font-size:18px;font-weight:600;color:#8b97b8}
+.dkrow{display:grid;grid-template-columns:1fr 1fr;gap:16px}.dkrow small{color:#6d7896;letter-spacing:.08em;font-weight:700}.dkrow b{display:block;font-size:38px;font-variant-numeric:tabular-nums;white-space:nowrap}.dkrow span{font-size:20px;color:#8b97b8}
+#dketa{font-size:22px;font-weight:700}
+#dkexit{position:absolute;bottom:calc(var(--sb) + 26px);padding:12px 20px;border-radius:30px;border:1px solid #2a3148;color:#6d7896;overflow:hidden}#dkexit i{position:absolute;inset:0;background:#2b8cff66;transform:scaleX(0);transform-origin:left;transition:transform .2s}#dkexit.go i{transform:scaleX(1);transition:transform .9s linear}

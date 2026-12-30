@@ -201,6 +201,13 @@ $('demo').onclick=()=>startNav(true);
 $('stop').onclick=stopNav;
 $('rec').onclick=()=>{nav.free=false;follow=2;ui();loop()};
 $('all').onclick=()=>{nav.free=true;follow=0;cam.t=cam.b=0;cam.ay=innerHeight/2;fit();ui()};
+// pantalla negra: gasta poca batería y evita toques accidentales
+$('moon').onclick=()=>{$('dark').hidden=false;awake();guide();toast('Baja el brillo para gastar menos. Mantén el dedo para salir')};
+let out=0;
+$('dark').onpointerdown=()=>{$('dkexit').classList.add('go');clearTimeout(out);out=setTimeout(()=>{$('dark').hidden=true;$('dkexit').classList.remove('go');draw()},900)};
+$('dark').onpointerup=$('dark').onpointercancel=()=>{clearTimeout(out);$('dkexit').classList.remove('go')};
+// se mueve un poco cada rato para no marcar la pantalla
+setInterval(()=>{if(!$('dark').hidden)$('dkbox').style.transform=`translate(${Math.random()*24-12}px,${Math.random()*70-35}px)`},30000);
 $('mute').onclick=()=>{CFG.voz=!CFG.voz;saveCfg();if(!CFG.voz)window.speechSynthesis?.cancel();else say('Voz activada');ui()};
 $('co').onclick=()=>{follow=0;view={y:4.2,x:-73,z:Math.max(minZoom(),Math.log2(Math.min(innerWidth/13.4,(innerHeight-160)/18)*360/256))};ui();loop();draw()};
 $('gps').onclick=()=>{
@@ -211,7 +218,7 @@ $('gps').onclick=()=>{
   ui();loop();draw();
 };
 function ui(){
-  const n=nav.on;$('top').hidden=n;$('turnbox').hidden=!n;$('navbar').hidden=!n;$('co').hidden=n;$('gps').hidden=n;$('mute').hidden=!n;$('all').hidden=!n||nav.free;$('rec').hidden=!n||!nav.free;
+  const n=nav.on;$('top').hidden=n;$('turnbox').hidden=!n;$('navbar').hidden=!n;$('co').hidden=n;$('gps').hidden=n;$('mute').hidden=!n;$('all').hidden=!n||nav.free;$('moon').hidden=!n;$('rec').hidden=!n||!nav.free;
   $('mute').textContent=CFG.voz?'🔊':'🔇';$('speed').hidden=!n&&follow!==2;$('street').hidden=!n||nav.free||!$('street').textContent;
   $('gps').classList.toggle('f1',follow===1);$('gps').classList.toggle('f2',follow===2);
   const s=n?$('navbar'):$('card').hidden?null:$('card');document.body.style.setProperty('--sheet',s?s.offsetHeight+'px':'0px');
@@ -268,7 +275,7 @@ function openSet(){
     el('h3',{textContent:'VOZ'}),check('voz','Indicaciones por voz','Funciona sin internet',ui),pick('estilo','Personalidad',[['clasica','Clásica'],['paisa','Paisa']]),
     pick('vozNombre','Voz',[['','Automática'],...voices.map(v=>[v.name,`${v.name} (${v.lang})`])]),test,
     el('h3',{textContent:'NAVEGACIÓN'}),check('tres','Cámara 3D','Vista inclinada como en Waze',loop),check('brujula','Brújula','Muestra hacia dónde miras con el celular',()=>{if(CFG.brujula)startCompass();else compass=null;draw()}),
-    check('km','Avisos de avance','Uno por kilómetro: recorrido, faltante y hora'),pick('limite','Alerta de velocidad',[[0,'Apagada'],...[30,40,50,60,80,100,120].map(v=>[v,v+' km/h'])]),
+    check('km','Avisos de avance','Uno por kilómetro y un resumen al bloquear el celular'),pick('limite','Alerta de velocidad',[[0,'Apagada'],...[30,40,50,60,80,100,120].map(v=>[v,v+' km/h'])]),
     el('h3',{textContent:'MAPA'}),pick('tema','Colores',[['auto','Automático'],['noche','Noche'],['dia','Día']],theme),check('auto','Bajar calles solas','Al mirar una zona nueva. Puede gastar datos móviles',()=>CFG.auto&&checkZone()),verify,wipe,info);
   navigator.storage?.estimate?.().then(e=>info.textContent=`La app usa cerca de ${Math.round(e.usage/1048576)} MB en este celular.`).catch(()=>info.textContent='');
   $('shade').hidden=s.hidden=false;s.scrollTop=0;
@@ -282,7 +289,7 @@ function restore(){
   let r;try{r=JSON.parse(localStorage.getItem('recorrido'))}catch{}
   if(!r)return;if(r.v!==2){localStorage.removeItem('recorrido');return}
   const s=JSON.parse(localStorage.getItem('avance')||'{}');
-  notice('viaje',{title:`Recorrido a ${r.B.n}`,text:`Llevas ${km(s.done||0)}. ¿Seguimos?`,btn:'Continuar',go:()=>{remove('viaje');B=r.B;mode=r.mode;nav.lock=r.lock;nav.done=s.done||0;nav.notice=s.notice||1000;setTrip(r);startNav(false,true)},close:clearSaved});
+  notice('viaje',{title:`Recorrido a ${r.B.n}`,text:`Llevas ${km(s.done||0)}. ¿Seguimos?`,btn:'Continuar',go:()=>{remove('viaje');B=r.B;mode=r.mode;nav.lock=r.lock;nav.done=s.done||0;nav.notice=s.notice||1000;nav.last=s.last||null;nav.ini=s.ini||Date.now();setTrip(r);startNav(false,true)},close:clearSaved});
 }
 // el distintivo de Netlify flota abajo: subimos los paneles para que no los tape
 const lift=()=>document.body.style.setProperty('--lift',[...document.querySelectorAll('body>iframe,body>div>iframe')].some(f=>f.offsetHeight>0)?'46px':'0px');

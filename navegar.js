@@ -81,7 +81,7 @@ function compute(re){
     if(!r||r.path.length<2){if(!re){trip=null;showCard(ok?(r?'Ya estás ahí.':'No hay camino por carretera entre esos puntos.'):'No hay calles guardadas cerca. Baja las de esa zona.')}return}
     r.names=r.way.map(i=>i<0?'':ways[i].n);r.names[0]=r.names[1];r.far=t.d;delete r.way;
     setTrip(r);
-    if(re){nav.said={};nav.d0=trip.meters;nav.t0=Date.now();locate();saveTrip();guide()}
+    if(re){if(nav.last)nav.last.m=null;nav.said={};nav.d0=trip.meters;nav.t0=Date.now();locate();saveTrip();guide()}
     else{showCard();if(!nav.on)fit();checkRoute()}
     draw();
   },40);
@@ -131,13 +131,23 @@ function heading(){
 }
 
 // ---------- guía ----------
-let lastKm=null;
+const dur=()=>mins((Date.now()-(nav.ini||Date.now()))/1000);
+const resumen=()=>{const t=timeLeft();return`Llevas ${km(nav.done)} en ${dur()}. Faltan ${km(trip.at.left)}, unos ${mins(t)}. Llegas a las ${clock(t)}`};
 function progress(now,ac){
-  if(nav.sim||ac>40)return;
-  if(!lastKm){lastKm=now;return}
-  const m=dist(lastKm.y,lastKm.x,now.y,now.x);if(m<8)return;
-  lastKm=now;nav.done+=m;saveProgress();
-  if(nav.done>=nav.notice&&!nav.arrived){nav.notice=(Math.floor(nav.done/1000)+1)*1000;if(CFG.km)notify(`Llevas ${km(nav.done)}. Faltan ${km(trip.at.left)}, unos ${mins(timeLeft())}. Llegas a las ${clock(timeLeft())}.`)}
+  if(nav.sim||ac>60)return;
+  const m=trip.cum[trip.at.i]+trip.at.f,on=trip.at.d<40,L=nav.last,set=()=>nav.last={y:now.y,x:now.x,t:now.t,m:on?m:null};
+  if(!L){set();return}
+  const gap=now.t-L.t,line=dist(L.y,L.x,now.y,now.x);
+  if(line<8){L.t=now.t;return}
+  let add=line;
+  // tras un rato sin GPS (celular bloqueado) se recupera el tramo siguiendo la ruta
+  if(gap>15000&&on&&L.m!=null&&m-L.m>line&&(m-L.m)/(gap/1000)<55)add=m-L.m;
+  nav.done+=add;set();
+  if(gap>20000&&add>100){
+    nav.notice=(Math.floor(nav.done/1000)+1)*1000;
+    if(!nav.arrived)notify(`Con la pantalla apagada avanzaste ${km(add)} en ${mins(gap/1000)}. ${resumen()}`);
+  }else if(nav.done>=nav.notice&&!nav.arrived){nav.notice=(Math.floor(nav.done/1000)+1)*1000;if(CFG.km)notify(resumen())}
+  saveProgress();
 }
 async function notify(body){toast(body);try{if(Notification.permission==='granted')(await navigator.serviceWorker.ready).showNotification('Tu recorrido',{body,tag:'recorrido',renotify:true,icon:'icono.png'})}catch{}}
 function guide(){
@@ -161,20 +171,30 @@ function guide(){
   }
   const t=timeLeft();
   $('nmain').textContent=nav.arrived?'Fin del recorrido':`${clock(t)} · ${mins(t)}`;
-  $('nsub').textContent=nav.sim?`Vista previa · faltan ${km(trip.at.left)}`:`Faltan ${km(trip.at.left)} · llevas ${km(nav.done)}${nav.lock?' · 📌':''}`;
+  $('nsub').textContent=nav.sim?`Vista previa · faltan ${km(trip.at.left)}`:`Faltan ${km(trip.at.left)} · llevas ${km(nav.done)} en ${dur()}${nav.lock?' · 📌':''}`;
   const tot=nav.sim?trip.meters:nav.done+trip.at.left;$('pbar').style.width=Math.min(100,100*(1-trip.at.left/(tot||1)))+'%';
   $('street').textContent=street;$('street').hidden=!street||nav.free;
+  if(!$('dark').hidden){
+    $('dkturn').innerHTML=nav.arrived?'¡Llegaste!':$('arrow').innerHTML+`<div><b>${$('tdist').textContent}</b><span></span></div>`;const sp=$('dkturn').querySelector('span');if(sp)sp.textContent=$('tname').textContent;
+    $('dkdone').textContent=km(nav.sim?trip.meters-trip.at.left:nav.done);$('dktime').textContent=dur();$('dkleft').textContent=km(trip.at.left);$('dkmin').textContent=mins(t);$('dketa').textContent=`Llegas a las ${clock(t)}`;
+  }
   if(nav.lock&&trip.at.d>80&&!nav.arrived)$('tnext').textContent=`Estás a ${km(trip.at.d)} de tu ruta fija`;
 }
 
 // ---------- modo de navegación ----------
 let wake=null;
 async function awake(){try{wake=await navigator.wakeLock?.request('screen')}catch{}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(nav.on||follow))awake()});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ // queda en la pantalla bloqueada: es una foto del momento, no se actualiza sola
+    if(nav.on&&!nav.sim&&!nav.arrived&&trip&&me&&CFG.km){saveProgress();const h=new Date().toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});notify(`A las ${h}: ${resumen()} · Desbloquea para actualizar`)}
+    return}
+  if(nav.on||follow)awake();
+  if(nav.on&&!nav.sim&&watch!==null){navigator.geolocation.clearWatch(watch);watch=null;startGPS()} // el iPhone puede dejar el GPS dormido
+});
 function startNav(sim,resume){
   if(!trip)return;
-  Object.assign(nav,{on:true,sim:!!sim,free:false,arrived:false,said:{},recto:null,t0:Date.now(),d0:trip.meters});if(!resume)Object.assign(nav,{done:0,notice:1000});
-  lastKm=null;off=0;trip.next=0;
+  Object.assign(nav,{on:true,sim:!!sim,free:false,arrived:false,said:{},recto:null,t0:Date.now(),d0:trip.meters});if(!resume)Object.assign(nav,{done:0,notice:1000,last:null,ini:Date.now()});
+  off=0;trip.next=0;
   startCompass();awake();say(ph().ini(spoken(trip.meters)),true);
   if(sim){nav.back=me;nav.m=0;nav.v=Math.max(13,Math.min(38,trip.meters/80));clearInterval(nav.tick);
     let t=Date.now();const go=()=>{if(nav.m>=trip.meters){clearInterval(nav.tick)}nav.m=Math.min(trip.meters,nav.m+nav.v*.5);t+=500;const a=along(nav.m);onFix(a.y/1e5,a.x/1e5,5,nav.v,null,t)};go();nav.tick=setInterval(go,500)}
@@ -185,10 +205,10 @@ function stopNav(){
   const sim=nav.sim,done=nav.done;clearInterval(nav.tick);nav.on=nav.sim=nav.free=false;window.speechSynthesis?.cancel();
   if(sim){me=nav.back;last=ref=null;speed=0;shownPos=me&&{y:me[0],x:me[1],h:course};if(trip)trip.at={...trip.at,i:0,f:0,left:trip.meters}}
   else{clearSaved();toast(`Recorrido terminado: ${km(done)}`);if(nav.arrived){B=null;trip=null}}
-  follow=0;ui();showCard();if(trip)fit();loop();
+  $('dark').hidden=true;follow=0;ui();showCard();if(trip)fit();loop();
 }
 const saveTrip=()=>{if(nav.sim||!trip)return;try{localStorage.setItem('recorrido',JSON.stringify({v:2,path:trip.path,cross:trip.cross,names:trip.names,seconds:trip.seconds,B,mode,lock:nav.lock}))}catch{}};
-const saveProgress=()=>{try{localStorage.setItem('avance',JSON.stringify({done:nav.done,notice:nav.notice}))}catch{}};
+const saveProgress=()=>{try{localStorage.setItem('avance',JSON.stringify({done:nav.done,notice:nav.notice,last:nav.last,ini:nav.ini}))}catch{}};
 const clearSaved=()=>{localStorage.removeItem('recorrido');localStorage.removeItem('avance')};
 
 // ---------- animación ----------
@@ -213,7 +233,7 @@ function step(t){
   cam.t+=(tilt-cam.t)*ease(4);cam.b=wrap(cam.b+wrap(b-cam.b)*ease(deep?5:7));
   cam.ax=innerWidth/2;const ay=innerHeight*(deep?.68:.5);cam.ay+=(ay-cam.ay)*ease(4);
   if(!deep&&cam.t<.4&&Math.abs(cam.b)<.4&&Math.abs(cam.ay-ay)<1){cam.t=0;cam.b=0;cam.ay=ay;if(!nav.on||!follow){loopOn=false;draw();return}}
-  if(!document.hidden)paint();
+  if(!document.hidden&&$('dark').hidden)paint();
   requestAnimationFrame(step);
 }
 // animación suave cuando la cámara está quieta

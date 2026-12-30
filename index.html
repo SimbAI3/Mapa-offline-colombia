@@ -31,6 +31,7 @@
 
 <div id="side">
   <button id="mute" class="fab" hidden aria-label="Voz"></button>
+  <button id="moon" class="fab" hidden aria-label="Pantalla negra de bajo consumo">🌙</button>
   <button id="all" class="fab" hidden aria-label="Ver toda la ruta"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-5h6"/></svg></button>
   <button id="co" class="fab" aria-label="Ver toda Colombia"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg></button>
   <button id="gps" class="fab main" aria-label="Mi ubicación"><svg viewBox="0 0 24 24"><path d="M20 4 4 11l7 2 2 7z"/></svg></button>
@@ -55,6 +56,10 @@
     <button id="rec" class="pill" hidden>Recentrar</button></div>
 </div>
 
+<div id="dark" hidden><div id="dkbox">
+  <div id="dkturn"></div>
+  <div class="dkrow"><div><small>LLEVAS</small><b id="dkdone"></b><span id="dktime"></span></div><div><small>FALTAN</small><b id="dkleft"></b><span id="dkmin"></span></div></div>
+  <div id="dketa"></div></div><div id="dkexit"><i></i>Mantén el dedo para salir</div></div>
 <div id="shade" hidden></div>
 <div id="set" class="p sheet" hidden></div>
 <small id="osm">© OpenStreetMap</small>
