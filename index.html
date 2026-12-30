@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mapa CO">
+<link rel="apple-touch-icon" href="icono.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="estilo.css">
+<title>Mapa Colombia sin internet</title>
+</head>
+<body>
+<div id="stage"><canvas id="base"></canvas></div>
+<canvas id="c"></canvas>
+
+<div id="top">
+  <div id="bar" class="p">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg>
+    <input id="q" type="search" placeholder="¿A dónde vamos?" autocomplete="off" enterkeyhint="search" aria-label="Buscar sitio o dirección">
+    <button id="gear" class="ic" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  </div>
+  <div id="res" class="p" hidden></div>
+  <div id="avisos"></div>
+</div>
+
+<div id="turnbox" class="p" hidden>
+  <div id="arrow"></div>
+  <div><div id="tdist"></div><div id="tname"></div><div id="tnext"></div></div>
+</div>
+
+<div id="side">
+  <button id="mute" class="fab" hidden aria-label="Voz"></button>
+  <button id="all" class="fab" hidden aria-label="Ver toda la ruta"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3 3 0 0 1 0-5h6"/></svg></button>
+  <button id="co" class="fab" aria-label="Ver toda Colombia"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg></button>
+  <button id="gps" class="fab main" aria-label="Mi ubicación"><svg viewBox="0 0 24 24"><path d="M20 4 4 11l7 2 2 7z"/></svg></button>
+</div>
+
+<div id="speed" hidden><b id="spd">0</b><span>km/h</span></div>
+<div id="street" hidden></div>
+<div id="toast" role="status"></div>
+
+<div id="card" class="p sheet" hidden>
+  <div class="row"><div class="grow"><div id="dname"></div><div id="dinfo"></div></div>
+    <button id="fav" class="ic" aria-label="Guardar sitio">☆</button><button id="close" class="ic" aria-label="Quitar destino">✕</button></div>
+  <div class="seg" id="mode"><button data-m="car">🚗 Carro</button><button data-m="bike">🚲 Bici</button><button data-m="foot">🚶 A pie</button></div>
+  <div class="row"><button id="lock">📌 Ruta fija</button><button id="origin">Cambiar salida</button><button id="demo">Vista previa</button></div>
+  <button id="go" class="big">Iniciar</button>
+</div>
+
+<div id="navbar" class="p sheet" hidden>
+  <div class="prog"><i id="pbar"></i></div>
+  <div class="row"><button id="stop" class="ic red" aria-label="Salir de la navegación">✕</button>
+    <div class="grow"><div id="nmain"></div><div id="nsub"></div></div>
+    <button id="rec" class="pill" hidden>Recentrar</button></div>
+</div>
+
+<div id="shade" hidden></div>
+<div id="set" class="p sheet" hidden></div>
+<small id="osm">© OpenStreetMap</small>
+<script src="core.js"></script>
+<script src="mapa.js"></script>
+<script src="navegar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
